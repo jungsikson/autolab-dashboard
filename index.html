@@ -3218,7 +3218,7 @@ function dmEnhance(id){
     '<div class="dmp-row"><span>기간</span><div class="dmp-dates"><input type="date" id="dmp-start" value="'+(item.dateKey||'')+'" aria-label="시작일"><span>→</span><input type="date" id="dmp-due" value="'+(item.dueDate||'')+'" aria-label="마감일"><button class="dmp-pick" id="dmp-due-pick">마감 고르기</button>'+(item.dueDate?'<button class="dmp-x" id="dmp-due-clear" title="마감 지우기">지우기</button>':'')+'</div></div>'+
     '<div class="dmp-row"><span>큰 주제</span><select id="dmp-parent"'+(hasKids?' disabled title="하위가 있는 큰 주제는 다른 주제 밑에 넣을 수 없습니다"':'')+'><option value="">없음</option>'+
       cands.map(function(c){return '<option value="'+c.id+'"'+(String(item.parentId)===String(c.id)?' selected':'')+'>#'+c.id+' '+_alEsc(c.task.length>30?c.task.slice(0,30)+'…':c.task)+'</option>';}).join('')+'</select></div>'+
-    '<div class="dmp-row"><span>담당</span><select id="dmp-person">'+['강희준','송민호','안보람'].map(function(p){return '<option'+(item.person===p?' selected':'')+'>'+p+'</option>';}).join('')+'</select></div>'+
+    '<div class="dmp-row"><span>담당</span><select id="dmp-person">'+['강희준','송민호','안보람','Claude'].map(function(p){return '<option'+(item.person===p?' selected':'')+'>'+p+'</option>';}).join('')+'</select></div>'+
   '</div>';
   // 하위 할 일
   var kids=(allData._autolab||[]).filter(function(i){return String(i.parentId)===String(item.id);});
@@ -3662,7 +3662,10 @@ function tdBoard(){
   var pos={}; order.forEach(function(k,i){pos[k]=i;});
   order.sort(function(a,b){if(a==='')return 1;if(b==='')return -1;return ((B0(a))-(B0(b)))||pos[a]-pos[b];});
   function B0(k){return (G[k].root&&G[k].root.topicRank)||999;}
-  return {today:today,news:news,G:G,order:order,later:later.sort(function(a,b){return a.from.localeCompare(b.from);}),watch:watch,vis:vis};
+  // 12/16 희준님 "담당자를 Claude로": 담당이 Claude인 할 일은 희준님 목록에서 빠지고 맨 아래 'Claude가 할 일'로 접어 둔다
+  var mine=(allData._autolab||[]).filter(function(t){return t.person==='Claude'&&!(autolabChecks[alKey(t)]||{}).checked&&t.state!=='끝남'&&t.state!=='안 함';});
+  mine.sort(function(a,b){return (a.dueDate||'9999').localeCompare(b.dueDate||'9999')||Number(a.id)-Number(b.id);});
+  return {today:today,news:news,G:G,order:order,later:later.sort(function(a,b){return a.from.localeCompare(b.from);}),watch:watch,vis:vis,claude:mine};
 }
 function tdDue(t,today){
   // 11/13 점검 2번: 날짜를 누르면 바로 날짜 칸이 열린다(줄 전체는 카드 열기). 진행=마감, 기다림=다시 볼 날, 넘김=마감
@@ -3715,6 +3718,7 @@ function tdRender(){
   });
   if(B.later.length) h+='<details class="td-later"'+(TD.laterOpen?' open':'')+' ontoggle="TD.laterOpen=this.open"><summary>곧 보일 것 '+B.later.length+'</summary>'+B.later.map(function(x){return '<button class="td-row" onclick="tdPick(\'t'+x.t.id+'\')"><span class="td-dot"></span><span class="td-txt"><span class="td-t1">'+tdEsc(x.t.task)+'</span><span class="td-t2">'+tdMD(x.from)+'부터 보임</span></span>'+tdDue(x.t,today)+'</button>';}).join('')+'</details>';
   if(B.watch.length) h+='<details class="td-later"'+(TD.watchOpen?' open':'')+' ontoggle="TD.watchOpen=this.open"><summary>Claude가 지켜보는 것 '+B.watch.length+'</summary>'+B.watch.map(function(t){return '<button class="td-row" onclick="tdPick(\'t'+t.id+'\')"><span class="td-dot"></span><span class="td-txt"><span class="td-t1">'+tdEsc(t.task)+'</span><span class="td-t2">'+(t.recheckDate?tdMD(t.recheckDate)+' 다시 봄':'다시 볼 날 없음')+'</span></span></button>';}).join('')+'</details>';
+  if(B.claude.length) h+='<details class="td-later"'+(TD.claudeOpen?' open':'')+' ontoggle="TD.claudeOpen=this.open"><summary>Claude가 할 일 '+B.claude.length+'</summary>'+B.claude.map(function(t){return '<button class="td-row" onclick="tdPick(\'t'+t.id+'\')"><span class="td-dot"></span><span class="td-txt"><span class="td-t1">'+tdEsc(t.task)+'</span><span class="td-t2">'+(t.dueDate?tdMD(t.dueDate)+' 마감':'마감 없음')+'</span></span></button>';}).join('')+'</details>';
   var doneT=tdDoneToday();
   if(doneT.length) h+='<details class="td-later"'+(TD.doneOpen?' open':'')+' ontoggle="TD.doneOpen=this.open"><summary>오늘 정한 것 '+doneT.length+'</summary>'+doneT.map(function(r){var can=tdCanUndo(r);return '<div class="td-done"><span class="td-txt"><span class="td-t1">'+tdEsc(r.hl)+'</span><span class="td-t2">'+tdEsc(r.decision_label||r.decision)+'</span></span>'+(/ · 보낼 글: 「[\s\S]*」$/.test(r.decision_label||'')?'<button class="td-link" onclick="mpCopySend('+r.id+')">보낼 글 복사</button>':'')+(can?'<button class="td-link" onclick="tdUndo('+r.id+')">되돌리기</button>':'')+'</div>';}).join('')+'</details>';
   h+=tdPastHtml();
